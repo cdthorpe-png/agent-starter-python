@@ -13,7 +13,7 @@ from livekit.agents import (
     inference,
     room_io,
 )
-from livekit.plugins import ai_coustics, google
+from livekit.plugins import ai_coustics
 
 from browser_manager import close_all_managers
 from browser_tools import BROWSER_TOOLS
@@ -35,10 +35,9 @@ class Assistant(Agent):
         super().__init__(
             # A Large Language Model (LLM) is your agent's brain, processing user input and generating a response
             # See all available models at https://docs.livekit.io/agents/models/llm/
-            llm=google.realtime.RealtimeModel(
+            llm=inference.RealtimeModel(
+                model="google/gemini-3.8-live",
                 voice="Puck",
-                temperature=0.8,
-                instructions="You are a helpful assistant",
             ),
             tools=[search_web, *BROWSER_TOOLS, *TV_TOOLS],
             # To use a realtime model instead of a voice pipeline, replace the LLM
