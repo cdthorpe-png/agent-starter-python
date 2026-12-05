@@ -19,6 +19,7 @@ dependencies = [
     # Samsung TV local control (WebSocket + REST) and Wake-on-LAN.
     "samsungtvws[async]>=3.0.7",
     "wakeonlan>=2.0.1",
+    "adb-shell[async]>=0.4.4",
 ]
 
 [dependency-groups]
