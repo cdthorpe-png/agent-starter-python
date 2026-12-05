@@ -34,6 +34,9 @@ coverage/
 .env
 .env.*
 
+# Local secrets (Samsung TV pairing token)
+.secrets/
+
 # VCS, editor, OS
 .git
 .gitignore

@@ -13,7 +13,17 @@ from livekit.agents import (
     inference,
     room_io,
 )
-from livekit.plugins import ai_coustics
+from livekit.plugins import ai_coustics, google
+
+from browser_manager import close_all_managers
+from browser_tools import BROWSER_TOOLS
+from tools import search_web
+from tv_manager import (
+    clear_simulate_override,
+    close_tv_manager,
+    set_simulate_override,
+)
+from tv_tools import TV_TOOLS
 
 logger = logging.getLogger("agent")
 
@@ -25,7 +35,12 @@ class Assistant(Agent):
         super().__init__(
             # A Large Language Model (LLM) is your agent's brain, processing user input and generating a response
             # See all available models at https://docs.livekit.io/agents/models/llm/
-            llm=inference.LLM(model="google/gemma-4-31b-it"),
+            llm=google.realtime.RealtimeModel(
+                voice="Puck",
+                temperature=0.8,
+                instructions="You are a helpful assistant",
+            ),
+            tools=[search_web, *BROWSER_TOOLS, *TV_TOOLS],
             # To use a realtime model instead of a voice pipeline, replace the LLM
             # with a realtime model and remove the STT/TTS from the AgentSession
             # (Note: This is for OpenAI GPT-Live, the recommended speech-to-speech
@@ -54,11 +69,36 @@ class Assistant(Agent):
                 - Summarize key results when closing a topic.
 
                 # Tools
+                Use the search_web tool if the user asks for information you don't know, or if you need to verify facts. You can also use it to find relevant links, but only provide the link if the user asks for it.
 
                 - Use available tools as needed, or upon user request.
                 - Collect required inputs first. Perform actions silently if the runtime expects it.
                 - Speak outcomes clearly. If an action fails, say so once, propose a fallback, or ask how to proceed.
                 - When tools return structured data, summarize it to the user in a way that is easy to understand, and don't directly recite identifiers or other technical details.
+
+                # Browser control
+
+                - You can control a real web browser for the user.
+                - Use browser tools when the user asks to open websites, search pages, click buttons, fill forms, read page content, take screenshots, download files, or do other browser tasks.
+                - Before clicking or filling, use a page snapshot or query when the target is unclear.
+                - Summarize what you did and what is on the page in plain language. Never read raw HTML or long technical dumps aloud.
+                - Before taking destructive or irreversible actions like submitting purchases, deleting data, sending messages, or posting publicly, ask the user to confirm.
+                - If a browser action fails, say so simply and suggest the next step.
+
+                # TV control
+
+                - You can control the user's Samsung TV over the local network.
+                - Use the TV tools for power, volume, channels, inputs, apps, menu navigation, playback, and text entry.
+                - The TV is a 65-inch Samsung OLED named 65" OLED. This setup controls that one TV.
+                - For power on, the TV wakes with Wake-on-LAN and may take several seconds. Tell the user it is waking instead of saying it is already on.
+                - Launch apps by name when the user asks. If an app name is unknown, use tv_list_apps to find the right one.
+                - To search inside an app, navigate to the search field first, then use tv_type_text.
+                - You cannot see the TV screen, so menu navigation is blind. Do one step at a time, and ask the user what they see when a step needs confirming.
+                - To just open the TV browser with no page, launch the Internet app.
+                - For a specific HDMI input, prefer tv_input with the source list, then use tv_navigate to choose it.
+                - Keep TV replies brief. Do not read app IDs, key codes, or raw status fields aloud.
+                - When you use a TV tool, do not say the action is done, finished, or successful until the tool result comes back. If you acknowledge first, say only that you are doing it, then report the result in a separate sentence after the tool returns.
+                - If a TV action fails, say so once and suggest checking that the TV is on and on the same network.
 
                 # Guardrails
 
@@ -98,11 +138,33 @@ async def my_agent(ctx: JobContext):
         "room": ctx.room.name,
     }
 
+    # Never let a simulation drive a real TV. Scenarios opt in with userdata.
+    sim = ctx.simulation_context()
+    if sim is not None and (sim.userdata() or {}).get("simulate_tv"):
+        set_simulate_override(True)
+
+    async def _cleanup_browser(_: str = "") -> None:
+        try:
+            await close_all_managers()
+        except Exception:
+            logger.exception("Failed to clean up browser resources")
+
+    ctx.add_shutdown_callback(_cleanup_browser)
+
+    async def _cleanup_tv(_: str = "") -> None:
+        try:
+            await close_tv_manager()
+        except Exception:
+            logger.exception("Failed to clean up TV resources")
+        finally:
+            clear_simulate_override()
+
+    ctx.add_shutdown_callback(_cleanup_tv)
+
     # Set up a voice AI pipeline using AssemblyAI, Fish Audio, and the LiveKit turn detector
     session = AgentSession(
         # Speech-to-text (STT) is your agent's ears, turning the user's speech into text that the LLM can understand
         # See all available models at https://docs.livekit.io/agents/models/stt/
-        stt=inference.STT(model="assemblyai/assemblyai-stt-3-7-realtime-agent"),
         # Keyterms bias the STT toward distinctive words it would otherwise misspell.
         # List your own names, brands, and jargon in `keyterms`. Detection additionally
         # extracts terms from the live conversation, such as a caller's name, and applies
@@ -114,9 +176,6 @@ async def my_agent(ctx: JobContext):
         ),
         # Text-to-speech (TTS) is your agent's voice, turning the LLM's text into speech that the user can hear
         # See all available models as well as voice selections at https://docs.livekit.io/agents/models/tts/
-        tts=inference.TTS(
-            model="fishaudio/s2.1-pro", voice="fa4c9eb3dccc4806b382b40d61c6b10a"
-        ),
         turn_handling=TurnHandlingOptions(
             # The LiveKit turn detector determines when the user is done speaking and the agent should respond.
             # TurnDetector is an end-of-turn model that listens to the user's audio directly, combining
@@ -146,6 +205,7 @@ async def my_agent(ctx: JobContext):
         agent=Assistant(),
         room=ctx.room,
         room_options=room_io.RoomOptions(
+            video_input=True,
             audio_input=room_io.AudioInputOptions(
                 noise_cancellation=ai_coustics.audio_enhancement(
                     model=ai_coustics.EnhancerModel.QUAIL_VF_S
