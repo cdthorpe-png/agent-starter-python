@@ -37,6 +37,50 @@ A starter project for building voice AI apps with [LiveKit Agents for Python](ht
 
    If you didn't let `lk agent init` install dependencies, run `uv sync` first.
 
+## Browser control
+
+This project includes Playwright-powered tools that let Jarvis control a real browser. After installing Python dependencies, install the Chromium browser once:
+
+```console
+uv run playwright install chromium
+```
+
+Optional browser settings can be added to `.env.local` (see `.env.example`): `BROWSER_TYPE`, `BROWSER_HEADLESS`, `BROWSER_SLOW_MO_MS`, `BROWSER_TIMEOUT_MS`, `BROWSER_USER_DATA_DIR`, `BROWSER_ARTIFACTS_DIR`, and `BROWSER_ALLOWED_URL_SCHEMES`.
+
+The browser opens lazily when a browser tool is used. Artifacts such as screenshots, PDFs, and downloads are saved under `browser_artifacts/` by default. For safety, the agent is instructed to ask before destructive actions like purchases, deletions, sending messages, or public posts.
+
+## Samsung TV control
+
+Jarvis can control a Samsung Tizen TV over your local network: power, volume, channels, inputs, apps, menu navigation, playback, text entry, and the TV browser. This requires the agent to run on the same network as the TV (`lk agent dev`, `lk agent console`, or `uv run src/agent.py start`). A deployment on LiveKit Cloud cannot reach a home LAN TV.
+
+Add these to `.env.local` (see `.env.example`):
+
+```console
+SAMSUNG_TV_HOST=192.168.1.62
+SAMSUNG_TV_PORT=8002
+SAMSUNG_TV_MAC=00:7D:3B:F5:92:78
+SAMSUNG_TV_TOKEN_FILE=.secrets/samsung-tv-token.txt
+SAMSUNG_TV_TIMEOUT=10
+```
+
+`SAMSUNG_TV_HOST` is the TV's IP and `SAMSUNG_TV_MAC` is its Wi-Fi MAC. Find both in the TV's network settings or your router's DHCP client list, and give the TV a DHCP reservation so the IP doesn't change.
+
+Pair once:
+
+```console
+uv run python scripts/tv_pair.py
+```
+
+The TV shows a permission prompt; choose **Allow** with its remote. The token is saved under `.secrets/` (gitignored) and reused after that.
+
+To turn the TV on from standby, enable **Settings → Connection → Network → Expert Settings → Power On with Mobile** (the label varies by model) so Wake-on-LAN works. Wake-on-LAN over Wi-Fi is model-dependent; powering off and controlling a TV that is already on always works.
+
+The agent exposes `tv_status`, `tv_power`, `tv_volume`, `tv_channel`, `tv_navigate`, `tv_playback`, `tv_launch_app`, `tv_list_apps`, `tv_type_text`, `tv_input`, `tv_key`, and `tv_open_browser`. App names resolve against a built-in map of common apps, then against the TV's installed app list when the TV returns one. Some newer TVs don't return that list, so `tv_list_apps` falls back to the built-in names.
+
+Simulations never touch the real TV: a scenario with `simulate_tv: true` in its `userdata`, or `SAMSUNG_TV_SIMULATE=1` in the environment, makes the TV tools return canned results.
+
+Limitations: volume and channels are step-based, current-app data is limited, and the Samsung local API is unofficial and can change with firmware.
+
 ## What's included
 
 The starter includes:
@@ -55,6 +99,7 @@ The starter includes:
 - Session transcripts, traces, and recordings from LiveKit [Agent Observability](https://docs.livekit.io/testing/observability/).
 - [Simulations](https://docs.livekit.io/testing/simulations/) that test full conversations with your agent, run in CI on every merge to `main`.
 - A `Dockerfile` for [deploying to LiveKit Cloud](https://docs.livekit.io/deploy/agents/).
+- Playwright browser-control tools so the agent can open pages, click, fill forms, extract content, take screenshots, and manage browser state by voice.
 
 The starter works with any [custom web or mobile frontend](https://docs.livekit.io/frontends/) or with [telephony](https://docs.livekit.io/telephony/).
 

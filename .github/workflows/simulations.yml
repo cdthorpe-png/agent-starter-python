@@ -19,6 +19,9 @@ jobs:
       LIVEKIT_URL: ${{ secrets.LIVEKIT_URL }}
       LIVEKIT_API_KEY: ${{ secrets.LIVEKIT_API_KEY }}
       LIVEKIT_API_SECRET: ${{ secrets.LIVEKIT_API_SECRET }}
+      # Simulations run without a TV on the runner's network. TV tools return
+      # canned results so runs stay deterministic and never touch a real TV.
+      SAMSUNG_TV_SIMULATE: "1"
 
     steps:
     - uses: actions/checkout@v6

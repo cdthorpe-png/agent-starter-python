@@ -86,6 +86,12 @@ tasks:
     desc: "Bootstrap application for local development"
     cmds:
       - "uv sync"
+      - "uv run playwright install chromium"
+
+  install_browsers:
+    desc: "Install Playwright browser binaries"
+    cmds:
+      - "uv run playwright install chromium"
 
   dev:
     interactive: true

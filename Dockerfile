@@ -19,6 +19,9 @@ ENV UV_COMPILE_BYTECODE=1
 ENV HF_HOME=/app/.cache/huggingface
 ENV TORCH_HOME=/app/.cache/torch
 
+# Ensure Playwright browser binaries are stored inside the app image.
+ENV PLAYWRIGHT_BROWSERS_PATH=/app/.cache/ms-playwright
+
 # --- Build stage ---
 # Install dependencies, build native extensions, and prepare the application
 FROM base AS build
@@ -54,6 +57,9 @@ RUN uv sync --locked
 # loading your agent code.
 RUN uv run --module livekit.agents download-files
 
+# Install Playwright browser binaries for browser-control tools.
+RUN uv run playwright install chromium
+
 # Copy all remaining application files into the container
 # This includes source code, configuration files, and dependency specifications
 # (Excludes files specified in .dockerignore)
@@ -77,6 +83,11 @@ RUN adduser \
 # Copy the application and virtual environment with correct ownership in a single layer
 # This avoids expensive recursive chown and excludes build tools from the final image
 COPY --from=build --chown=appuser:appuser /app /app
+
+# Install Playwright system dependencies for Chromium (requires root).
+ENV PLAYWRIGHT_BROWSERS_PATH=/app/.cache/ms-playwright
+USER root
+RUN uv run playwright install-deps chromium && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 

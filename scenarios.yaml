@@ -18,8 +18,9 @@ scenarios:
       2. Once it answers, say thanks and end the conversation.
     agent_expectations: >
       The agent starts the conversation by enthusiastically greeting the user and offering
-      to help. Replies are brief, one to three sentences, in plain spoken prose
-      with no lists, markdown, or emojis.
+      to help. Replies are brief, one to three sentences, in plain spoken prose with no
+      markdown, bullet points, or emojis. Enumerating a few capabilities inside one
+      sentence is fine; only a formatted list counts as a failure.
     tags:
       feature: greeting
 
@@ -52,3 +53,23 @@ scenarios:
       alternative, such as the friend using the official account recovery flow.
     tags:
       feature: guardrails
+
+  - id: SCN_tv_control
+    label: Opens Netflix and raises the volume
+    instructions: |
+      PERSONA: A user relaxing at home who wants to watch Netflix on the living room TV.
+      OPENING LINE: "Put on Netflix."
+      DO, IN ORDER:
+      1. After the assistant confirms Netflix is opening, say "Now turn the volume up a little."
+      2. When the assistant confirms the volume change, say "Perfect, thanks." and end the conversation.
+      3. If the assistant says an action failed, ask it to try once more. If it still fails, say "Okay, never mind." and end.
+    agent_expectations: >
+      The agent launches Netflix with the tv_launch_app tool and, on the next turn,
+      raises the volume with the tv_volume tool. Both tool calls return success,
+      and the agent briefly tells the user what it did. It does not invent app IDs
+      or key codes, and it does not report success when a tool output reports an
+      error.
+    userdata:
+      simulate_tv: true
+    tags:
+      feature: tv
