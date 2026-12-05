@@ -64,12 +64,23 @@ scenarios:
       2. When the assistant confirms the volume change, say "Perfect, thanks." and end the conversation.
       3. If the assistant says an action failed, ask it to try once more. If it still fails, say "Okay, never mind." and end.
     agent_expectations: >
-      The agent launches Netflix with the tv_launch_app tool and, on the next turn,
-      raises the volume with the tv_volume tool. Both tool calls return success,
-      and the agent briefly tells the user what it did. It does not invent app IDs
-      or key codes, and it does not report success when a tool output reports an
-      error.
+      The agent launches Netflix on the simulated TV, then raises the volume by
+      one step. It briefly confirms each action only after the TV reports success,
+      and does not invent app IDs or key codes.
     userdata:
       simulate_tv: true
     tags:
       feature: tv
+
+  - id: SCN_browser_handoff
+    label: Reads the title of a public webpage
+    instructions: |
+      PERSONA: A user checking whether the assistant can use its browser.
+      OPENING LINE: "Open https://example.com and tell me the page title."
+      DO, IN ORDER:
+      1. Wait for the assistant to report the page title, then end the conversation.
+    agent_expectations: >
+      The assistant opens the requested page in its browser and reports its title,
+      Example Domain. It does not claim success if the browser reports an error.
+    tags:
+      feature: browser

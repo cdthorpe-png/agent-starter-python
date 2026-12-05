@@ -86,10 +86,11 @@ COPY --from=build --chown=appuser:appuser /app /app
 
 # Install Playwright system dependencies for Chromium (requires root).
 ENV PLAYWRIGHT_BROWSERS_PATH=/app/.cache/ms-playwright
-USER root
-RUN uv run playwright install-deps chromium && rm -rf /var/lib/apt/lists/*
-
 WORKDIR /app
+USER root
+RUN apt-get update && apt-get install -y libatomic1 \
+    && /app/.venv/bin/playwright install-deps chromium \
+    && rm -rf /var/lib/apt/lists/*
 
 # Switch to the non-privileged user for all subsequent operations
 # This improves security by not running as root

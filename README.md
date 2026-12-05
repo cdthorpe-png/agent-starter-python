@@ -49,6 +49,8 @@ Optional browser settings can be added to `.env.local` (see `.env.example`): `BR
 
 The browser opens lazily when a browser tool is used. Artifacts such as screenshots, PDFs, and downloads are saved under `browser_artifacts/` by default. For safety, the agent is instructed to ask before destructive actions like purchases, deletions, sending messages, or public posts.
 
+Browser and TV controls are loaded only in their specialist agents, keeping those tools off the default assistant's prompt.
+
 ## Samsung TV control
 
 Jarvis can control a Samsung Tizen TV over your local network: power, volume, channels, inputs, apps, menu navigation, playback, text entry, and the TV browser. This requires the agent to run on the same network as the TV (`lk agent dev`, `lk agent console`, or `uv run src/agent.py start`). A deployment on LiveKit Cloud cannot reach a home LAN TV.

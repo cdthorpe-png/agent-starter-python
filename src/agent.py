@@ -7,23 +7,24 @@ from livekit.agents import (
     AgentServer,
     AgentSession,
     JobContext,
+    RunContext,
     STTContextOptions,
     TurnHandlingOptions,
     cli,
+    function_tool,
     inference,
     room_io,
 )
 from livekit.plugins import ai_coustics
 
 from browser_manager import close_all_managers
-from browser_tools import BROWSER_TOOLS
+from specialists import BrowserSpecialist, TVSpecialist
 from tools import search_web
 from tv_manager import (
     clear_simulate_override,
     close_tv_manager,
     set_simulate_override,
 )
-from tv_tools import TV_TOOLS
 
 logger = logging.getLogger("agent")
 
@@ -39,7 +40,7 @@ class Assistant(Agent):
                 model="google/gemini-3.8-live",
                 voice="Puck",
             ),
-            tools=[search_web, *BROWSER_TOOLS, *TV_TOOLS],
+            tools=[search_web],
             # To use a realtime model instead of a voice pipeline, replace the LLM
             # with a realtime model and remove the STT/TTS from the AgentSession
             # (Note: This is for OpenAI GPT-Live, the recommended speech-to-speech
@@ -75,29 +76,12 @@ class Assistant(Agent):
                 - Speak outcomes clearly. If an action fails, say so once, propose a fallback, or ask how to proceed.
                 - When tools return structured data, summarize it to the user in a way that is easy to understand, and don't directly recite identifiers or other technical details.
 
-                # Browser control
+                # Specialist routing
 
-                - You can control a real web browser for the user.
-                - Use browser tools when the user asks to open websites, search pages, click buttons, fill forms, read page content, take screenshots, download files, or do other browser tasks.
-                - Before clicking or filling, use a page snapshot or query when the target is unclear.
-                - Summarize what you did and what is on the page in plain language. Never read raw HTML or long technical dumps aloud.
-                - Before taking destructive or irreversible actions like submitting purchases, deleting data, sending messages, or posting publicly, ask the user to confirm.
-                - If a browser action fails, say so simply and suggest the next step.
-
-                # TV control
-
-                - You can control the user's Samsung TV over the local network.
-                - Use the TV tools for power, volume, channels, inputs, apps, menu navigation, playback, and text entry.
-                - The TV is a 65-inch Samsung OLED named 65" OLED. This setup controls that one TV.
-                - For power on, the TV wakes with Wake-on-LAN and may take several seconds. Tell the user it is waking instead of saying it is already on.
-                - Launch apps by name when the user asks. If an app name is unknown, use tv_list_apps to find the right one.
-                - To search inside an app, navigate to the search field first, then use tv_type_text.
-                - You cannot see the TV screen, so menu navigation is blind. Do one step at a time, and ask the user what they see when a step needs confirming.
-                - To just open the TV browser with no page, launch the Internet app.
-                - For a specific HDMI input, prefer tv_input with the source list, then use tv_navigate to choose it.
-                - Keep TV replies brief. Do not read app IDs, key codes, or raw status fields aloud.
-                - When you use a TV tool, do not say the action is done, finished, or successful until the tool result comes back. If you acknowledge first, say only that you are doing it, then report the result in a separate sentence after the tool returns.
-                - If a TV action fails, say so once and suggest checking that the TV is on and on the same network.
+                - For requests to open or interact with web pages, use handoff_to_browser and pass the user's request. The browser specialist handles browser actions, follow-ups, and confirmation before destructive actions.
+                - For requests to control the Samsung TV, use handoff_to_tv and pass the user's request. The TV specialist handles TV actions and follow-ups.
+                - A handoff only starts the work. Never claim an action is complete until a specialist tool reports success.
+                - Use search_web for web research; use the browser specialist for interacting with a webpage.
 
                 # Guardrails
 
@@ -107,6 +91,14 @@ class Assistant(Agent):
                 """
             ),
         )
+
+    def _realtime_model(self) -> inference.RealtimeModel:
+        model = self.llm
+        if not isinstance(model, inference.RealtimeModel):
+            raise RuntimeError(
+                "The assistant's realtime model is unavailable for handoff."
+            )
+        return model
 
     # To add tools, use the @function_tool decorator.
     # Here's an example that adds a simple weather tool.
@@ -124,6 +116,33 @@ class Assistant(Agent):
     #     logger.info(f"Looking up weather for {location}")
     #
     #     return "sunny with a temperature of 70 degrees."
+
+    @function_tool()
+    async def handoff_to_browser(
+        self, context: RunContext, request: str
+    ) -> tuple[Agent, str]:
+        """Transfer control to the browser specialist for a browser request.
+
+        Args:
+            request: The user's browser task, preserving any relevant details.
+        """
+        return (
+            BrowserSpecialist(chat_ctx=self.chat_ctx, model=self._realtime_model()),
+            f"Pending browser request (not completed): {request}",
+        )
+
+    @function_tool()
+    async def handoff_to_tv(
+        self, context: RunContext, request: str
+    ) -> tuple[Agent, str]:
+        """Transfer control to the Samsung TV specialist for a TV-control request.
+
+        Args:
+            request: The user's TV task, preserving any relevant details.
+        """
+        return TVSpecialist(
+            chat_ctx=self.chat_ctx, model=self._realtime_model()
+        ), f"Pending TV request (not completed): {request}"
 
 
 server = AgentServer()
