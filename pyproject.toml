@@ -14,11 +14,11 @@ dependencies = [
     "livekit-plugins-google~=1.8",
     "python-dotenv",
     "playwright>=1.50.0",
-    "langchain-community>=0.3.0",
     # Samsung TV local control (WebSocket + REST) and Wake-on-LAN.
     "samsungtvws[async]>=3.0.7",
     "wakeonlan>=2.0.1",
     "adb-shell[async]>=0.4.4",
+    "tavily-python>=0.8.5",
 ]
 
 [dependency-groups]
