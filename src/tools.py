@@ -1,6 +1,6 @@
 import logging
 
-from langchain_community.tools import DuckDuckGoSearchRun
+from langchain_community.tools import GoogleSearchRun
 from livekit.agents import RunContext, function_tool
 
 
@@ -11,7 +11,7 @@ async def search_web(context: RunContext, query: str):
     """
 
     try:
-        results = DuckDuckGoSearchRun().run(tool_input=query)
+        results = GoogleSearchRun().run(tool_input=query)
         logging.info(f"Web search results for query '{query}': {results}")
         return results
     except Exception as e:

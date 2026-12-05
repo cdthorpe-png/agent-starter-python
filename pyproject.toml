@@ -15,7 +15,6 @@ dependencies = [
     "python-dotenv",
     "playwright>=1.50.0",
     "langchain-community>=0.3.0",
-    "duckduckgo-search>=8.0.0",
     # Samsung TV local control (WebSocket + REST) and Wake-on-LAN.
     "samsungtvws[async]>=3.0.7",
     "wakeonlan>=2.0.1",
