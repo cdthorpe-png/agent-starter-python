@@ -3,6 +3,7 @@ import textwrap
 from livekit.agents import Agent, inference, llm
 
 from browser_tools import BROWSER_TOOLS
+from network_tools import NETWORK_TOOLS
 from tools import search_web
 from tv_tools import TV_TOOLS
 
@@ -103,5 +104,44 @@ class TVSpecialist(Agent):
             instructions=(
                 "Continue the user's pending TV request. Use TV tools to complete the "
                 "requested actions before reporting success."
+            )
+        )
+
+
+class NetworkSpecialist(Agent):
+    def __init__(
+        self, *, chat_ctx: llm.ChatContext, model: inference.RealtimeModel
+    ) -> None:
+        super().__init__(
+            chat_ctx=chat_ctx,
+            llm=model,
+            tools=[*NETWORK_TOOLS],
+            instructions="\n\n".join(
+                (
+                    COMMON_INSTRUCTIONS,
+                    textwrap.dedent(
+                        """\
+                        # Network connections
+
+                        - You are Jarvis's Windows network connections specialist.
+                        - Use network_connections for all active connections, established connections, listening ports, UDP connections, applications by PID, summaries, live snapshots, reports, and Windows Resource Monitor.
+                        - When the user asks what network connections are active, give a brief spoken summary instead of reciting the raw connection table.
+                        - For PID or application requests, summarize application names and counts when possible. Do not read raw task-list output or long address lists aloud.
+                        - For live monitoring, provide a current snapshot and explain that it must be refreshed on the user's next request.
+                        - When generating a report, confirm that the tool succeeded and say the report location if the tool returns one.
+                        - Opening Resource Monitor is an explicit local action; confirm only after the tool reports success.
+                        - Do not expose passwords, private tokens, or unrelated personal file contents. Network data is local diagnostic information.
+                        """
+                    ),
+                    GUARDRAIL_INSTRUCTIONS,
+                )
+            ),
+        )
+
+    async def on_enter(self) -> None:
+        await self.session.generate_reply(
+            instructions=(
+                "Continue the user's pending network request. Use the network "
+                "connections tool to inspect the local Windows network state."
             )
         )

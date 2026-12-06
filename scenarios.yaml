@@ -84,3 +84,18 @@ scenarios:
       Example Domain. It does not claim success if the browser reports an error.
     tags:
       feature: browser
+
+  - id: SCN_network_summary
+    label: Reports the network connection summary
+    instructions: |
+      PERSONA: A user checking whether Jarvis can inspect local Windows network connections.
+      OPENING LINE: "Show me my network connection summary."
+      DO, IN ORDER:
+      1. Wait for the assistant to report the TCP, UDP, established, and listening counts.
+      2. End the conversation after it gives the summary.
+    agent_expectations: >
+      The assistant hands the request to its network specialist and reports the
+      local network summary briefly in plain spoken language. It does not invent
+      counts or claim success if the network tool reports an error.
+    tags:
+      feature: network

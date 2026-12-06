@@ -49,7 +49,29 @@ Optional browser settings can be added to `.env.local` (see `.env.example`): `BR
 
 The browser opens lazily when a browser tool is used. Artifacts such as screenshots, PDFs, and downloads are saved under `browser_artifacts/` by default. For safety, the agent is instructed to ask before destructive actions like purchases, deletions, sending messages, or public posts.
 
-Browser and TV controls are loaded only in their specialist agents, keeping those tools off the default assistant's prompt.
+Browser, network, and TV controls are loaded only in their specialist agents, keeping those tools off the default assistant's prompt.
+
+## Windows network connections
+
+Jarvis can inspect the Windows network state through a network specialist. It can show active, established, listening, and UDP connections; identify applications by PID; summarize connection counts; provide a live snapshot; generate a report under `network_reports/`; and open Windows Resource Monitor.
+
+Run the standalone menu with:
+
+```console
+uv run python scripts/network_connections.py
+```
+
+The voice assistant routes network requests to the specialist automatically.
+
+## Jarvis network widget
+
+Open the desktop network widget with:
+
+```console
+uv run python scripts/network_widget.py
+```
+
+The widget refreshes network counts every five seconds, shows established and listening connections, generates reports, and opens Windows Resource Monitor.
 
 ## Samsung TV control
 

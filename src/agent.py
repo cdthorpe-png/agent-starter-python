@@ -18,7 +18,7 @@ from livekit.agents import (
 from livekit.plugins import ai_coustics
 
 from browser_manager import close_all_managers
-from specialists import BrowserSpecialist, TVSpecialist
+from specialists import BrowserSpecialist, NetworkSpecialist, TVSpecialist
 from tools import search_web
 from tv_manager import (
     clear_simulate_override,
@@ -80,6 +80,7 @@ class Assistant(Agent):
 
                 - For requests to open or interact with web pages, use handoff_to_browser and pass the user's request. The browser specialist handles browser actions, follow-ups, and confirmation before destructive actions.
                 - For requests to control the Samsung TV, use handoff_to_tv and pass the user's request. The TV specialist handles TV actions and follow-ups.
+                - For requests to view or inspect network connections on this Windows computer, use handoff_to_network and pass the user's request. The network specialist handles connection views, summaries, reports, monitoring snapshots, and opening Resource Monitor.
                 - A handoff only starts the work. Never claim an action is complete until a specialist tool reports success.
                 - Use search_web for web research; use the browser specialist for interacting with a webpage.
 
@@ -143,6 +144,19 @@ class Assistant(Agent):
         return TVSpecialist(
             chat_ctx=self.chat_ctx, model=self._realtime_model()
         ), f"Pending TV request (not completed): {request}"
+
+    @function_tool()
+    async def handoff_to_network(
+        self, context: RunContext, request: str
+    ) -> tuple[Agent, str]:
+        """Transfer control to the Windows network connections specialist.
+
+        Args:
+            request: The user's network-inspection task, preserving relevant details.
+        """
+        return NetworkSpecialist(
+            chat_ctx=self.chat_ctx, model=self._realtime_model()
+        ), f"Pending network request (not completed): {request}"
 
 
 server = AgentServer()
