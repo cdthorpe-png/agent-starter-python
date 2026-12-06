@@ -594,22 +594,50 @@ class BrowserManager:
             page = await self._ensure_page_locked()
             locator = self._target_locator(page, target)
             count = await locator.count()
+            limit = max(0, min(count, max_items))
             items = []
-            for i in range(min(count, max_items)):
-                item = locator.nth(i)
+            if limit:
                 try:
-                    items.append(
-                        {
-                            "index": i,
-                            "text": _clamp_text(await item.inner_text(), 200),
-                            "tag": await item.evaluate(
-                                "el => el.tagName.toLowerCase()"
-                            ),
-                            "href": await item.get_attribute("href"),
-                        }
+                    # One browser round trip instead of three per element. Keep
+                    # text normalization in Python to preserve its Unicode rules.
+                    items = await locator.evaluate_all(
+                        """(elements, limit) => elements.slice(0, limit).map((el, index) => {
+                            try {
+                                // Playwright inner_text requires an HTML element.
+                                if (!(el instanceof HTMLElement)) return {index};
+                                return {index, text: el.innerText,
+                                        tag: el.tagName.toLowerCase(),
+                                        href: el.getAttribute('href')};
+                            } catch (_) {
+                                return {index};
+                            }
+                        })""",
+                        limit,
                     )
+                    for item in items:
+                        if "text" in item:
+                            item["text"] = _clamp_text(item["text"], 200)
+                    # The DOM may have shrunk after count() was read.
+                    items.extend({"index": i} for i in range(len(items), limit))
                 except Exception:
-                    items.append({"index": i})
+                    # Preserve the old per-element behavior if a batch fails,
+                    # for example because the page navigated during the query.
+                    items = []
+                    for i in range(limit):
+                        item = locator.nth(i)
+                        try:
+                            items.append(
+                                {
+                                    "index": i,
+                                    "text": _clamp_text(await item.inner_text(), 200),
+                                    "tag": await item.evaluate(
+                                        "el => el.tagName.toLowerCase()"
+                                    ),
+                                    "href": await item.get_attribute("href"),
+                                }
+                            )
+                        except Exception:
+                            items.append({"index": i})
             return {"target": target, "count": count, "items": items, "url": page.url}
 
     async def snapshot(self, max_chars: int = _MAX_TEXT) -> dict[str, Any]:

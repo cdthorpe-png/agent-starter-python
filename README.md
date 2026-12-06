@@ -49,6 +49,30 @@ Optional browser settings can be added to `.env.local` (see `.env.example`): `BR
 
 The browser opens lazily when a browser tool is used. Artifacts such as screenshots, PDFs, and downloads are saved under `browser_artifacts/` by default. For safety, the agent is instructed to ask before destructive actions like purchases, deletions, sending messages, or public posts.
 
+Browser, network, and TV controls are loaded only in their specialist agents, keeping those tools off the default assistant's prompt.
+
+## Windows network connections
+
+Jarvis can inspect the Windows network state through a network specialist. It can show active, established, listening, and UDP connections; identify applications by PID; summarize connection counts; provide a live snapshot; generate a report under `network_reports/`; and open Windows Resource Monitor.
+
+Run the standalone menu with:
+
+```console
+uv run python scripts/network_connections.py
+```
+
+The voice assistant routes network requests to the specialist automatically.
+
+## Jarvis network widget
+
+Open the desktop network widget with:
+
+```console
+uv run python scripts/network_widget.py
+```
+
+The widget refreshes network counts every five seconds, shows established and listening connections, generates reports, and opens Windows Resource Monitor.
+
 ## Samsung TV control
 
 Jarvis can control a Samsung Tizen TV over your local network: power, volume, channels, inputs, apps, menu navigation, playback, text entry, and the TV browser. This requires the agent to run on the same network as the TV (`lk agent dev`, `lk agent console`, or `uv run src/agent.py start`). A deployment on LiveKit Cloud cannot reach a home LAN TV.
@@ -86,9 +110,7 @@ Limitations: volume and channels are step-based, current-app data is limited, an
 The starter includes:
 
 - A simple [voice AI assistant](https://docs.livekit.io/agents/start/voice-ai/) to extend and customize.
-- A voice pipeline built on [LiveKit Inference](https://docs.livekit.io/agents/models/inference/), which gives you access to [models](https://docs.livekit.io/agents/models/) from top labs with no extra configuration:
-  - The default LLM is Gemma 4 31B, an open-weight model [hosted by LiveKit](https://docs.livekit.io/agents/models/llm/livekit/) and tuned for voice AI.
-  - The default TTS is [Fish Audio S2.1 Pro](https://docs.livekit.io/agents/models/tts/fishaudio/), an expressive and cost-effective voice.
+- A speech-to-speech assistant using Gemini 3.8 Live through [LiveKit Inference](https://docs.livekit.io/agents/models/realtime/gemini/). It uses LiveKit Cloud credentials instead of a separate Google API key; usage is billed through LiveKit.
   - More than 50 other models are available from OpenAI, Cartesia, Deepgram, and other providers.
   - [Realtime models](https://docs.livekit.io/agents/models/realtime/) such as OpenAI GPT-Live. Many other models are available through the [plugin ecosystem](https://docs.livekit.io/agents/models/#plugins).
 - [Expressive mode](https://docs.livekit.io/agents/models/tts/expressive/), on by default, so your agent's voice carries emotion and pacing that fit the conversation.
@@ -192,3 +214,26 @@ To deploy the agent to LiveKit Cloud, see the [deployment guide](https://docs.li
 ## License
 
 This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
+
+
+## Optional HTTP Jarvis client
+
+`src/jarvis_client.py` provides a synchronous `JarvisClient` for an **external** service that supports `POST /command` with JSON `{"command": ...}` and `GET /status`, returning JSON. It sends an optional bearer token, raises HTTP errors before decoding JSON, and uses 30-second and 10-second timeouts respectively. Network and JSON errors propagate to the caller. Because it uses synchronous requests, do not call it directly on the LiveKit agent's async event loop; use a worker thread if needed.
+
+**Compatibility:** this repository runs a LiveKit agent and does not implement these HTTP routes. The client alone does not connect to that agent or integrate Copilot; a separately implemented compatible service is required. Use HTTPS for a remote service, especially when sending a bearer token.
+
+Example (configure `JARVIS_BASE_URL` and, optionally, `JARVIS_API_KEY` in the environment; constructing the client makes no request):
+
+```python
+import os
+from jarvis_client import JarvisClient
+
+client = JarvisClient(
+    base_url=os.environ["JARVIS_BASE_URL"],
+    api_key=os.environ.get("JARVIS_API_KEY"),
+)
+# With a compatible service, explicitly call client.get_status() or
+# client.send_command("your command here") when you intend to send a request.
+```
+
+For this project, use its `uv` environment so the `src` modules and dependencies are available. Do not commit API keys.
